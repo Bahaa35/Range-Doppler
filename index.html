@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SDR FMCW radar progress</title>
+<meta name="claude:search" content="A progress website for a student FMCW radar built on an NI USRP-2901 software-defined radio and processed live in MATLAB. It introduces the week's objective (building the range-Doppler map), explains the system and processing step by step, lists the hardware tests, shows a synchronized side-by-side video of the radar screen and a walking person, and ends with the plan for the upcoming weeks. Clean Apple-style design in aluminium grey, black and orange.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#ffffff,#1d1f22);--ink:light-dark(#0e0f11,#eceef1);--mute:light-dark(#555a62,#a3a9b2);--line:light-dark(#d6d8dc,#2f3236);--acc:#ff4f00;--ok:light-dark(#0b7a3e,#4fd18b);--dark:#0e0f11}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,sans-serif;font-weight:600;line-height:1.07;letter-spacing:-.02em;margin:0 0 .35em}
+h2{font-size:clamp(30px,4.2vw,48px)}h3{font-size:21px;letter-spacing:-.01em}
+p{max-width:66ch;margin:0 0 .8em}
+.band{padding-block:clamp(52px,7vw,112px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.c{text-align:center}.c p{margin-inline:auto}
+.kick{display:block;color:var(--acc);font-weight:600;font-size:17px;margin-bottom:10px}
+.lead{color:var(--mute);font-size:clamp(18px,2vw,21px);line-height:1.45}
+.card{background:var(--card);border-radius:20px;padding:24px}
+.dark{background:var(--dark);color:#f2f3f5}.dark .lead{color:#a3a9b2}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+nav{position:sticky;top:0;z-index:5;background:rgba(14,15,17,.82);backdrop-filter:saturate(180%) blur(18px);-webkit-backdrop-filter:saturate(180%) blur(18px);color:#eceef1}
+nav .wrap{display:flex;gap:2px;align-items:center;padding:4px max(5vw,16px);overflow-x:auto;max-width:none}
+nav b{font-weight:600;margin-inline-end:auto;white-space:nowrap;padding-inline-end:14px;font-size:15px}
+nav a{color:#c9ced6;text-decoration:none;padding:12px 10px;white-space:nowrap;font-size:14px;border-radius:8px}
+nav a:hover,nav a:focus-visible{color:#fff;outline:none}
+nav a:focus-visible{box-shadow:0 0 0 2px var(--acc)}
+</style>
+<nav><div class="wrap"><b>FMCW radar · USRP-2901</b>
+<a href="#intro">Introduction</a><a href="#system">System</a><a href="#how">How it works</a><a href="#tests">Tests</a><a href="#result">Live result</a><a href="#next">Upcoming weeks</a></div></nav>
+
+<style>
+.hero{padding-top:clamp(56px,9vw,130px)}
+.hero h1{font-size:clamp(40px,6.4vw,76px);max-width:15ch;margin-inline:auto}
+.hero .lead{max-width:44ch;margin:14px auto 34px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px;text-align:left}
+.figs div{background:var(--card);border-radius:20px;padding:22px}
+.figs strong{display:block;font-size:clamp(30px,3.6vw,42px);font-weight:600;letter-spacing:-.02em;line-height:1.05}
+.figs small{color:var(--mute);font-size:15px}
+.figs .hot strong{color:var(--acc)}
+</style>
+<header class="band hero c"><div class="wrap">
+<h1>A working Range-Doppler Radar</h1>
+<p class="lead">This week we built the range-Doppler map and tested range and velocity on real hardware. Both work with the parameters we designed.</p>
+</div></header>
+
+<style>
+.intro{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;margin-top:30px}
+.intro h3{margin-bottom:10px}
+.intro ul{margin:0;padding-left:20px}
+.intro li{margin-bottom:6px}
+.intro .card p:last-child{margin:0}
+.obj{display:grid;gap:10px;margin-top:6px}
+.obj div{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start}
+.obj i{font-style:normal;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#0e0f11;font-weight:700;font-size:15px;display:grid;place-items:center}
+.obj b{font-weight:600}
+.obj span{color:var(--mute);display:block;font-size:16px}
+</style>
+<section class="band" id="intro"><div class="wrap">
+<div class="c"><span class="kick">Introduction</span>
+<h2>What we are building</h2></div>
+<div class="intro">
+<div class="card"><h3>What we have made</h3>
+<ul>
+<li>A radar that transmits and receives at the same time, nonstop, on one SDR with two antennas</li>
+<li>A real-time chain from the radio to MATLAB, about 5 updates per second</li>
+<li>A live <b>range-Doppler map</b>: every echo placed by its distance and its speed</li>
+<li>Automatic detection of a moving target with its distance and speed on screen</li>
+</ul></div>
+<div class="card"><h3>This week's objective</h3>
+<div class="obj">
+<div><i>1</i><p><b>Build the range-Doppler map</b><span>128 chirps per frame, a range FFT and a Doppler FFT, with the static scene removed.</span></p></div>
+<div><i>2</i><p><b>Test range measurement</b><span>A person at a known distance: the radar read 4.0–4.4 m for about 4.3 m.</span></p></div>
+<div><i>3</i><p><b>Test velocity measurement</b><span>Walking toward and away gave −0.8 and +0.8 m/s, with the right sign.</span></p></div>
+</div>
+<p style="margin-top:12px;color:var(--ok);font-weight:600">Result: both work properly with the designed parameters.</p></div>
+</div>
+</div></section>
+
+<style>
+.chain{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px;margin:34px 0}
+.chain div{background:var(--card);border-radius:20px;padding:20px;position:relative}
+.chain div:not(:last-child)::after{content:"→";position:absolute;right:-13px;top:50%;transform:translateY(-50%);color:var(--acc);font-weight:700;font-size:20px}
+.chain b{display:block;font-weight:600;margin-bottom:4px}
+.chain span{color:var(--mute);font-size:15px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-size:16px}
+tr:last-child td{border-bottom:0}
+th{font-weight:500;color:var(--mute);font-size:14px}
+td b{font-weight:600}
+.note{color:var(--mute);font-size:15px;margin:12px 0 0}
+</style>
+<section class="band" id="system"><div class="wrap">
+<div class="c"><span class="kick">The system</span>
+<h2>Python drives the radio. MATLAB does the radar.</h2></div>
+<div class="chain">
+<div><b>USRP-2901 SDR</b><span>TX on RF0 TX1/RX1, RX on RF1 RX2, two log-periodic antennas side by side</span></div>
+<div><b>Python engine</b><span>UHD 4.8; nonstop TX and RX; aligns, dechirps and shrinks each frame 256 times</span></div>
+<div><b>Link inside the PC</b><span>TCP on 127.0.0.1, 5 frames per second, 123 KB each</span></div>
+<div><b>MATLAB R2025a</b><span>range FFT, Doppler FFT, filtering, detection, live map</span></div>
+</div>
+<div class="two">
+<div class="card"><h3>Radar parameters</h3>
+<table class="stack"><thead><tr><th>Parameter</th><th>Value</th><th>What it gives</th></tr></thead><tbody id="params"></tbody></table></div>
+<div class="card"><h3>Hardware and software</h3>
+<table class="stack"><thead><tr><th>Item</th><th>Used</th></tr></thead><tbody id="hw"></tbody></table>
+<p class="note">2.25 GHz was chosen from our own RF scan: the old 2.45 GHz band was full of Wi-Fi.</p></div>
+</div>
+</div></section>
+
+<style>
+#how .flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;gap:14px;margin-top:34px}
+@media(max-width:900px){#how .flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#how .flow{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto}}
+.flow div{background:var(--card);border-radius:20px;padding:20px}
+.flow i{font-style:normal;color:var(--acc);font-weight:700;font-size:15px}
+.flow b{display:block;font-weight:600;margin:2px 0 4px}
+.flow span{color:var(--mute);font-size:15px}
+.map{margin-top:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center}
+@media(max-width:760px){.map{grid-template-columns:minmax(0,1fr)}}
+.map svg{width:100%;height:auto;display:block}
+</style>
+<section class="band" id="how"><div class="wrap">
+<div class="c"><span class="kick">How it works</span>
+<h2>From an echo to a distance and a speed</h2></div>
+<div class="flow" id="flow"></div>
+<div class="map card">
+<svg viewBox="0 0 420 260" role="img" aria-label="Sketch of a range-Doppler map: range on the vertical axis, speed on the horizontal axis, with a target spot at about 4 metres and minus 0.8 metres per second">
+<rect x="50" y="10" width="350" height="210" rx="6" fill="#1b2a8a"/>
+<rect x="208" y="10" width="14" height="210" fill="none" stroke="#3a4fc8" stroke-dasharray="3 3"/>
+<ellipse cx="190" cy="160" rx="9" ry="40" fill="#ffd23a" opacity=".55"/>
+<ellipse cx="190" cy="168" rx="6" ry="16" fill="#ff4f00"/>
+<circle cx="190" cy="168" r="11" fill="none" stroke="#fff" stroke-width="2.5"/>
+<line x1="50" y1="220" x2="400" y2="220" stroke="currentColor"/><line x1="50" y1="10" x2="50" y2="220" stroke="currentColor"/>
+<text x="225" y="250" text-anchor="middle" fill="currentColor" font-size="13">speed (m/s): − toward · + away</text>
+<text x="18" y="115" text-anchor="middle" fill="currentColor" font-size="13" transform="rotate(-90 18 115)">range (m)</text>
+<text x="58" y="208" fill="#c9d1ff" font-size="12">0 m</text>
+<text x="228" y="30" fill="#c9d1ff" font-size="12">0 m/s removed (MTI)</text>
+<text x="205" y="173" fill="#fff" font-size="13">target</text>
+</svg>
+<div><h3>How to read the map</h3>
+<p><b>Up</b> is distance from the antennas; <b>sideways</b> is speed. Left of the centre means moving toward the radar, right means moving away.</p>
+<p>The centre column (0 m/s) is cleared on purpose: walls, tables and the direct TX→RX leak never move, so the MTI step removes them.</p>
+<p style="margin:0">A person shows as a tall bright spot, because the range resolution is 6 m. The code finds the peak and refines it to 0.35 m steps.</p></div>
+</div>
+</div></section>
+
+<style>
+.steps{list-style:none;padding:0;margin:34px 0 0;display:grid;gap:12px}
+.steps li{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr) minmax(0,230px);gap:18px;background:var(--card);border-radius:20px;padding:20px}
+.steps .t{font-weight:600}
+.steps .t small{display:block;color:var(--mute);font-weight:400;font-size:15px}
+.steps .num{font-size:15px;color:var(--mute)}
+.steps .num b{display:block;font-size:24px;font-weight:600;color:var(--ink);letter-spacing:-.01em;line-height:1.15}
+.pass{display:inline-block;margin-top:6px;font-size:14px;font-weight:600;color:var(--ok)}
+@media(max-width:760px){.steps li{grid-template-columns:minmax(0,1fr);gap:8px}}
+.fix{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:20px}
+.fix div{background:var(--card);border-radius:20px;padding:18px}
+.fix b{font-weight:600;display:block}
+.fix span{color:var(--mute);font-size:15px}
+</style>
+<section class="band" id="tests"><div class="wrap">
+<div class="c"><span class="kick">Tests on the hardware</span>
+<h2>Every stage passed a test before the next one began</h2>
+<p class="lead">Eight tests, all on the real SDR and antennas.</p></div>
+<ol class="steps" id="stepList"></ol>
+</div></section>
+
+<style>
+.vid{margin-top:30px}
+video{width:100%;display:block;border-radius:20px;background:#000;aspect-ratio:32/9}
+.labels{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px;font-size:15px;color:#c9ced6}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:20px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 22px;border-radius:999px;border:0;background:var(--acc);color:#0e0f11;cursor:pointer}
+button.ghost{background:#26292e;color:#f2f3f5}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.reads{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin-top:30px}
+.reads div{background:#1d1f22;border-radius:20px;padding:18px}
+.reads b{display:block;font-size:20px;font-weight:600;letter-spacing:-.01em}
+.reads b.o{color:var(--acc)}
+.reads span{color:#a3a9b2;font-size:15px}
+</style>
+<section class="band dark" id="result"><div class="wrap">
+<div class="c"><span class="kick">Live result</span>
+<h2>When the person walks, the target appears</h2>
+<p class="lead">The radar screen and the person, filmed at the same time and played side by side. The person walks sideways along a line about 4.3 m from the antennas; when they stop, the target disappears, and when they walk again, it comes back.</p></div>
+<div class="vid"><video id="v" src="synced.mp4" poster="synced.jpg" muted playsinline preload="metadata"></video>
+<div class="labels"><span>Radar screen: range (up) against speed (sideways)</span><span>The scene: the person being measured</span></div></div>
+<div class="ctrl"><button id="play" type="button">Play</button><button class="ghost" id="restart" type="button">Restart</button></div>
+<div class="reads">
+<div><b class="o">4.4 m | −0.8 m/s</b><span>Walking with a part of the motion toward the radar.</span></div>
+<div><b class="o">4.0 m | +0.8 m/s</b><span>Walking back, part of the motion away from the radar.</span></div>
+<div><b>No target</b><span>When the person stops, the moving-target radar clears the screen.</span></div>
+<div><b>+25 to +32 dB</b><span>How far the target stood above the learned empty scene.</span></div>
+</div>
+<p class="c" style="color:#8e949c;font-size:14px;margin-top:20px">The two recordings were aligned to each other by matching when the person stops and starts again; the radar's own reaction time is about 0.6 s.</p>
+</div></section>
+
+<style>
+.plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:30px}
+.plan div{background:var(--card);border-radius:20px;padding:22px}
+.plan .wk{color:var(--acc);font-weight:600;font-size:15px}
+.plan b{display:block;font-weight:600;font-size:22px;letter-spacing:-.01em;margin:4px 0 8px}
+.plan ul{margin:0;padding-left:18px;font-size:16px}
+.plan .test{margin-top:12px;font-size:15px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px}
+footer{padding:26px max(5vw,16px);color:var(--mute);font-size:14px;text-align:center}
+</style>
+<section class="band" id="next"><div class="wrap">
+<div class="c"><span class="kick">Upcoming weeks</span>
+<h2>Several targets, tracking, and a radar GUI</h2>
+<p class="lead">The proposed order. Each stage again ends with a test on the hardware.</p></div>
+<div class="plan" id="plan"></div>
+</div></section>
+<footer>FMCW radar on the NI USRP-2901 · all numbers on this page come from our own hardware tests.</footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+
+$('params').innerHTML=[
+ ['Carrier','2.25 GHz','quiet band in our lab'],
+ ['Bandwidth','25 MHz','range resolution 6 m'],
+ ['Chirp time','1 ms','max speed ±33 m/s'],
+ ['Sample rate','30.72 MS/s','fastest loss-free rate on this PC'],
+ ['Chirps per frame','128','speed resolution 0.52 m/s'],
+ ['Fine range step','0.35 m','peak position of one target'],
+ ['Updates','5 per second','one frame every 0.2 s'],
+ ['TX gain','70 dB','RX gain set automatically']
+].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+$('hw').innerHTML=[
+ ['SDR','NI USRP-2901 (seen as B210), USB 3.0, 6 V supply'],
+ ['Antennas','2 log-periodic (1.7–2.7 GHz band), SMA / N adapter'],
+ ['Driver','UHD 4.8 in radioconda, WinUSB driver via Zadig'],
+ ['Engine','Python 3 + NumPy, separate TX and RX threads'],
+ ['Processing','MATLAB R2025a, no extra add-on needed']
+].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td></tr>`).join('');
+
+$('flow').innerHTML=[
+ ['Step 1','Transmit','A chirp sweeps from −12.5 to +12.5 MHz around 2.25 GHz every 1 ms, nonstop.'],
+ ['Step 2','Dechirp','Multiplying the sent chirp by the received echo gives a tone whose frequency grows with distance.'],
+ ['Step 3','Remove the still scene (MTI)','For each distance, the average over 128 chirps is removed, so walls and the leak disappear.'],
+ ['Step 4','Range FFT','An FFT along each chirp shows at which distances there are echoes.'],
+ ['Step 5','Doppler FFT','A moving target\'s phase turns a little each chirp; an FFT across the 128 chirps gives its speed.'],
+ ['Step 6','Detect','Each map cell is compared with the learned empty scene; a target must be 13 dB above it in 3 of 4 frames.']
+].map(f=>`<div><i>${f[0]}</i><b>${f[1]}</b><span>${f[2]}</span></div>`).join('');
+
+$('stepList').innerHTML=[
+ ['Set up the new PC','radioconda + UHD','Installed UHD 4.8, the WinUSB driver and the SDR images; the SDR is found over USB 3.0 and passes its self-test.','USB 3.0','register loopback passed'],
+ ['PC speed test','how fast this PC can stream','Streamed RX, TX and both together at several rates and sample formats to find the loss-free settings.','30.72 MS/s','TX + RX without losses'],
+ ['Antenna listen test','do cables and antennas pass signals?','Listened to mobile-network towers on each port and compared with a capped port.','+46 / +42 dB','RX / TX antenna above a capped port'],
+ ['Antenna test','TX → air → RX','Sent the radar chirp at three TX gains and checked that the received power follows it.','+26 dB','above the room noise'],
+ ['Radar engine','nonstop TX + RX','Ran the chirp nonstop for 15 s and counted clean frames.','149 frames','in 15 s, 0 lost, 0 clipped'],
+ ['MATLAB link','real time','MATLAB starts the engine, receives frames and draws the range profile.','9.7 frames/s','12 ms processing per frame'],
+ ['128-chirp engine','frames for speed','Python aligns, dechirps and shrinks each 128-chirp frame from 31 MB to 123 KB.','5 frames/s','43 ms Python processing'],
+ ['Range-Doppler map','the live radar','Range and Doppler FFTs, still-scene removal, learned empty scene and stable detection on a walking person.','4.0–4.4 m','person ≈ 4.3 m away, ±0.8 m/s']
+].map(s=>`<li><div class="t">${s[0]}<small>${s[1]}</small></div><div>${s[2]}</div><div class="num"><b>${s[3]}</b>${s[4]}<br><span class="pass">Passed on hardware</span></div></li>`).join('');
+
+
+
+$('plan').innerHTML=[
+ ['Stage 1','CFAR detection',['An adaptive threshold that follows the local noise','Several targets in one frame','Neighbouring cells grouped into one target'],'Test: two people at different distances give two targets; an empty corridor gives no false alarms.'],
+ ['Stage 2','Kalman tracking',['Each target gets an ID','Smooth distance and speed over time','The track survives 2–3 missed frames'],'Test: a walking person keeps one ID along the corridor; distance error measured at 5, 10 and 15 m.'],
+ ['Stage 3','Radar GUI in MATLAB App Designer',['Start / Stop and Re-learn buttons','Live range-Doppler map and range-over-time track','Target table (ID, distance, speed) and recording'],'Test: a full demo run from the GUI only, filmed for the next meeting.']
+].map(p=>`<div><span class="wk">${p[0]}</span><b>${p[1]}</b><ul>${p[2].map(x=>`<li>${x}</li>`).join('')}</ul><div class="test">${p[3]}</div></div>`).join('');
+
+const v=$('v'),pb=$('play');
+const go=()=>{const p=v.play();if(p)p.catch(()=>{})};
+pb.addEventListener('click',()=>{if(v.paused){go();pb.textContent='Pause'}else{v.pause();pb.textContent='Play'}});
+$('restart').addEventListener('click',()=>{v.currentTime=0;go();pb.textContent='Pause'});
+v.addEventListener('ended',()=>{pb.textContent='Play'});
+}
+</script>
+</body>
+</html>
